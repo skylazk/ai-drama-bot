@@ -16,8 +16,12 @@ GEMINI_KEY = os.environ["GEMINI_API_KEY"]
 PAGE_ID = os.environ["FB_PAGE_ID"]
 PAGE_TOKEN = os.environ["FB_PAGE_TOKEN"]
 GRAPH = env("GRAPH_VERSION", "v27.0")
-MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")
-TTS_MODEL = env("TTS_MODEL", "gemini-2.5-flash-preview-tts")
+# Google renames models often, so the bot tries each one in order until one works.
+# Set GEMINI_MODEL / TTS_MODEL as repo variables to force a specific model first.
+TEXT_MODELS = [m for m in [env("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-3.5-flash-lite",
+                           "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"] if m]
+TTS_MODELS = [m for m in [env("TTS_MODEL"), "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+                          "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"] if m]
 TTS_VOICE = env("TTS_VOICE", "Aoede")  # try: Kore, Leda, Puck, Charon, Fenrir, Zephyr
 LANGUAGE = env("STORY_LANGUAGE", "English")  # or "Taglish"
 EDGE_VOICE = env("EDGE_VOICE", "fil-PH-BlessicaNeural" if "tag" in LANGUAGE.lower()
@@ -33,6 +37,22 @@ GENRES = [
     "inheritance fight", "forbidden romance", "revenge with a twist",
     "mother-in-law vs daughter-in-law", "best friend betrayal", "reunion after 20 years",
 ]
+
+
+def gemini_call(models, payload, timeout):
+    last = None
+    for m in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={GEMINI_KEY}"
+        try:
+            r = requests.post(url, json=payload, timeout=timeout)
+        except requests.RequestException as e:
+            print(f"{m}: network error {e}"); last = e; continue
+        if r.ok:
+            print(f"Using Gemini model: {m}")
+            return r.json()
+        print(f"{m}: HTTP {r.status_code} {r.text[:200]}")
+        last = RuntimeError(f"{m}: HTTP {r.status_code}")
+    raise last or RuntimeError("No Gemini model worked")
 
 
 def load_history():
@@ -57,13 +77,11 @@ Return ONLY JSON with keys:
 "title" (max 8 words), "narration", "teaser" (one punchy line for the post), "question" (one comment-bait question),
 "hashtags" (list of 4), "scenes" (list of exactly 6 one-sentence cinematic image descriptions that follow the story
 in order, describing the same characters consistently, with no text in the image)."""
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={GEMINI_KEY}"
-    r = requests.post(url, json={
+    resp = gemini_call(TEXT_MODELS, {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 1.1, "responseMimeType": "application/json"},
-    }, timeout=90)
-    r.raise_for_status()
-    data = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+    }, 90)
+    data = json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
     data["narration"] = re.sub(r"\s+", " ", data["narration"]).strip()
     return data
 
@@ -73,16 +91,14 @@ def tts_gemini(text):
     directive = ("Read this like a real person telling a juicy secret to a close friend: warm, conversational, "
                  "natural pace, small human pauses, genuine emotional shifts. Never robotic, never like a news "
                  "announcer or audiobook narrator:\n\n" + text)
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{TTS_MODEL}:generateContent?key={GEMINI_KEY}"
-    r = requests.post(url, json={
+    resp = gemini_call(TTS_MODELS, {
         "contents": [{"parts": [{"text": directive}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}},
         },
-    }, timeout=240)
-    r.raise_for_status()
-    part = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+    }, 240)
+    part = resp["candidates"][0]["content"]["parts"][0]["inlineData"]
     pcm = base64.b64decode(part["data"])
     m = re.search(r"rate=(\d+)", part.get("mimeType", ""))
     rate = int(m.group(1)) if m else 24000
