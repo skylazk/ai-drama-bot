@@ -1,5 +1,31 @@
-[
-  {
-    "title": "The Slide Twelve Trap"
+{
+  "titles": [
+    "The Slide Twelve Trap",
+    "The Poisoned Vow"
+  ],
+  "series": {
+    "title": "The Poisoned Vow",
+    "premise": "When a devoted bride-to-be discovers her business partner best friend and fianc\u00e9 are conspiring to steal her bridal boutique, she unleashes a ruthless plot to bring them both down.",
+    "characters": [
+      {
+        "name": "Tamsin",
+        "look": "Twenty-eight years old, sleek shoulder-length chestnut hair, tailored ivory silk blouse and high-waisted beige trousers."
+      },
+      {
+        "name": "Brynn",
+        "look": "Twenty-seven years old, wavy platinum blonde hair in a messy bun, oversized sage green knit sweater and skinny black jeans."
+      },
+      {
+        "name": "Kaelen",
+        "look": "Thirty years old, short cropped dark brown hair, sharp navy blazer over a crisp white button-down shirt."
+      }
+    ],
+    "episodes": [
+      {
+        "n": 1,
+        "title": "Shears and Silence",
+        "recap": "Tamsin discovers a hidden burner phone at her bridal boutique revealing her best friend Brynn and fianc\u00e9 Kaelen are conspiring to steal her business. Right after learning Brynn is double-crossing Kaelen too, Tamsin receives an anonymous email showing Brynn is pregnant with Kaelen's child."
+      }
+    ]
   }
-]
+}
